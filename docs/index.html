@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>GZCLP Tracker</title>
+
+    <!-- PWA: installable, runs standalone (no browser chrome) -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#07070e" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="GZCLP" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgcng9IjIyIiBmaWxsPSIjZmY1YzAwIi8+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNTAgNzQpIj48cGF0aCBkPSJNMCAwIEMtNSAtMTIsIC02IC0yNCwgMCAtMzYgQzYgLTI0LCA1IC0xMiwgMCAwIFoiIHRyYW5zZm9ybT0icm90YXRlKC02NSkiLz48cGF0aCBkPSJNMCAwIEMtNSAtMTIsIC02IC0yNCwgMCAtMzYgQzYgLTI0LCA1IC0xMiwgMCAwIFoiIHRyYW5zZm9ybT0icm90YXRlKDY1KSIvPjxwYXRoIGQ9Ik0wIDAgQy02IC0xNCwgLTcgLTMwLCAwIC00NiBDNyAtMzAsIDYgLTE0LCAwIDAgWiIgdHJhbnNmb3JtPSJyb3RhdGUoLTMyKSIvPjxwYXRoIGQ9Ik0wIDAgQy02IC0xNCwgLTcgLTMwLCAwIC00NiBDNyAtMzAsIDYgLTE0LCAwIDAgWiIgdHJhbnNmb3JtPSJyb3RhdGUoMzIpIi8+PHBhdGggZD0iTTAgMCBDLTYgLTE2LCAtNyAtMzgsIDAgLTU2IEM3IC0zOCwgNiAtMTYsIDAgMCBaIi8+PC9nPjwvc3ZnPg==" />
+
+    <!-- Runs BEFORE the app bundle. Pure ES5 so it works on any engine. Shims a
+         couple of APIs older mobile browsers may lack, and — crucially — turns ANY
+         failure into a visible on-screen message instead of a blank page, including
+         a script/module that fails to LOAD (those are resource errors: they don't
+         bubble, so they're only caught in the capture phase). -->
+    <script>
+      (function () {
+        if (!Object.hasOwn) {
+          try {
+            Object.defineProperty(Object, "hasOwn", {
+              value: function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); },
+              configurable: true, writable: true
+            });
+          } catch (e) {}
+        }
+        if (typeof window.ResizeObserver === "undefined") {
+          window.ResizeObserver = function (cb) {
+            this.observe = function (el) {
+              try { cb([{ target: el, contentRect: el.getBoundingClientRect() }], this); } catch (e) {}
+            };
+            this.unobserve = function () {};
+            this.disconnect = function () {};
+          };
+        }
+
+        var shown = false;
+        function esc(s) { return String(s).replace(/[<>&]/g, function (c) { return c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&amp;"; }); }
+        function show(title, detail) {
+          if (shown) return;
+          var root = document.getElementById("root");
+          if (root && root.childElementCount > 0) return; // app rendered fine — leave it
+          shown = true;
+          var html =
+            '<div style="padding:24px;color:#fff;background:#07070e;min-height:100vh;font:14px/1.6 system-ui,-apple-system,sans-serif">' +
+            '<div style="font-weight:700;font-size:16px;margin-bottom:8px">' + esc(title) + '</div>' +
+            '<div style="opacity:.7;margin-bottom:12px">Copia este texto (o haz una captura) para diagnosticar:</div>' +
+            '<pre style="white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Menlo,monospace;background:#11111c;padding:12px;border-radius:8px;margin:0">' +
+            esc(detail) + '</pre></div>';
+          function put() { var host = document.getElementById("root") || document.body; if (host) host.innerHTML = html; }
+          if (document.body) put(); else document.addEventListener("DOMContentLoaded", put);
+        }
+
+        // Capture phase (true) so a <script> that fails to load/execute is caught.
+        window.addEventListener("error", function (e) {
+          var t = e.target || e.srcElement;
+          if (t && t.tagName === "SCRIPT" && (t.src || t.getAttribute("src"))) {
+            var url = t.src || t.getAttribute("src");
+            show("No se pudo cargar el código de la app",
+              "El navegador no pudo cargar o ejecutar este archivo:\n" + url +
+              "\n\nCasi siempre significa que GitHub Pages está sirviendo la carpeta equivocada " +
+              "(tiene que servir la build: la carpeta /docs o el despliegue de Actions, NO el código fuente), " +
+              "o que ese archivo da 404 / un tipo MIME incorrecto.");
+          } else if (t && t.tagName === "LINK") {
+            /* CSS/manifest failing doesn't stop the app from rendering — ignore */
+          } else {
+            show("GZCLP no pudo iniciarse", (e.error && (e.error.stack || e.error.message)) || e.message || "Error desconocido");
+          }
+        }, true);
+        window.addEventListener("unhandledrejection", function (e) {
+          show("GZCLP no pudo iniciarse", (e.reason && (e.reason.stack || e.reason.message)) || String(e.reason) || "Rechazo de promesa no controlado");
+        });
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-BrjN9KAH.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BG9ezX02.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("sw.js").catch(function () {});
+        });
+      }
+    </script>
+  </body>
+</html>
